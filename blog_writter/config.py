@@ -13,3 +13,10 @@ PERPLEXITY_MODEL: str = "sonar-pro"
 PERPLEXITY_BASE_URL: str = "https://api.perplexity.ai"
 
 BLOGS_DIR: Path = Path("blogs")
+
+# Google OAuth / Drive
+GOOGLE_OAUTH_CLIENT_ID: str = os.getenv("GOOGLE_OAUTH_CLIENT_ID", "")
+GOOGLE_OAUTH_CLIENT_SECRET: str = os.getenv("GOOGLE_OAUTH_CLIENT_SECRET", "")
+GOOGLE_DRIVE_FOLDER_ID: str = os.getenv("GOOGLE_DRIVE_FOLDER_ID", "")
+GOOGLE_OAUTH_REDIRECT_URI: str = "http://localhost:8000/google_oauth/callback"
+GOOGLE_TOKEN_FILE: Path = Path("google_token.json")

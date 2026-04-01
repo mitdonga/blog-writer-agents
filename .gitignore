@@ -10,3 +10,4 @@ wheels/
 .venv
 .env
 /blogs*
+google_token.json

@@ -1,3 +1,4 @@
+import asyncio
 import json
 import logging
 import re
@@ -6,6 +7,7 @@ from datetime import datetime
 from langchain_openai import ChatOpenAI
 
 from blog_writter import config
+from blog_writter.google_drive import upload_markdown_to_drive
 from blog_writter.prompts import (
     ASSEMBLY_PROMPT,
     OUTLINE_PROMPT,
@@ -168,19 +170,19 @@ async def assemble_blog(state: BlogState) -> dict:
 
 
 # ---------------------------------------------------------------------------
-# Node 6 — Persist the blog post to disk as a markdown file
+# Node 6 — Upload the blog post to Google Drive
 # ---------------------------------------------------------------------------
 async def save_blog(state: BlogState) -> dict:
-    logger.info("Node: save_blog")
+    logger.info("Node: save_blog — uploading to Google Drive")
 
     slug = re.sub(r"[^\w\s-]", "", state["topic"].lower())
     slug = re.sub(r"[\s_-]+", "-", slug).strip("-")[:60]
     timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
     filename = f"{slug}_{timestamp}.md"
 
-    filepath = config.BLOGS_DIR / filename
-    filepath.parent.mkdir(parents=True, exist_ok=True)
-    filepath.write_text(state["final_blog"], encoding="utf-8")
+    drive_link = await asyncio.to_thread(
+        upload_markdown_to_drive, filename, state["final_blog"]
+    )
 
-    logger.info("Blog saved to %s", filepath)
-    return {"blog_filename": filename}
+    logger.info("Blog uploaded to Google Drive: %s", drive_link)
+    return {"blog_filename": filename, "drive_link": drive_link}

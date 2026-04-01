@@ -16,7 +16,7 @@ STEP_LABELS: dict[str, str] = {
     "research_sections": "Researching sections via Perplexity",
     "write_sections": "Writing section content",
     "assemble_blog": "Assembling blog post",
-    "save_blog": "Saving blog to disk",
+    "save_blog": "Uploading blog to Google Drive",
 }
 
 
@@ -26,6 +26,7 @@ class JobStatus(TypedDict):
     topic: str
     current_step: str
     blog_filename: Optional[str]
+    drive_link: Optional[str]
     error: Optional[str]
     created_at: str
     completed_at: Optional[str]
@@ -44,6 +45,7 @@ def create_job(topic: str) -> str:
         topic=topic,
         current_step="Queued",
         blog_filename=None,
+        drive_link=None,
         error=None,
         created_at=datetime.now(timezone.utc).isoformat(),
         completed_at=None,
@@ -58,6 +60,7 @@ async def run_graph(job_id: str, initial_state: BlogState) -> None:
     """
     job_store[job_id]["status"] = "running"
     blog_filename: Optional[str] = None
+    drive_link: Optional[str] = None
 
     try:
         # stream_mode="updates" yields {node_name: {partial_state_updates}} after each node
@@ -67,14 +70,18 @@ async def run_graph(job_id: str, initial_state: BlogState) -> None:
                 job_store[job_id]["current_step"] = label
                 logger.info("[job=%s] Completed node: %s", job_id, node_name)
 
-                if isinstance(node_output, dict) and "blog_filename" in node_output:
-                    blog_filename = node_output["blog_filename"]
+                if isinstance(node_output, dict):
+                    if "blog_filename" in node_output:
+                        blog_filename = node_output["blog_filename"]
+                    if "drive_link" in node_output:
+                        drive_link = node_output["drive_link"]
 
         job_store[job_id]["status"] = "completed"
         job_store[job_id]["blog_filename"] = blog_filename
+        job_store[job_id]["drive_link"] = drive_link
         job_store[job_id]["current_step"] = "Done"
         job_store[job_id]["completed_at"] = datetime.now(timezone.utc).isoformat()
-        logger.info("[job=%s] Completed — file: %s", job_id, blog_filename)
+        logger.info("[job=%s] Completed — file: %s link: %s", job_id, blog_filename, drive_link)
 
     except asyncio.CancelledError:
         job_store[job_id]["status"] = "failed"

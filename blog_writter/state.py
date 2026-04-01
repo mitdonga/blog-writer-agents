@@ -19,7 +19,8 @@ class BlogState(TypedDict):
     section_drafts: dict[str, str]              # Step 4: section_title -> written content
     all_citations: list[str]                    # Deduplicated source URLs from all research
     final_blog: str                             # Step 5: assembled markdown with references
-    blog_filename: str                          # Step 6: saved file name under /blogs/
+    blog_filename: str                          # Step 6: filename uploaded to Google Drive
+    drive_link: str                             # Step 6: Google Drive webViewLink
 
     # Error tracking
     error: Optional[str]

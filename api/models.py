@@ -33,6 +33,7 @@ class JobStatusResponse(BaseModel):
     topic: str
     current_step: str
     blog_filename: Optional[str] = None
+    drive_link: Optional[str] = None
     error: Optional[str] = None
     created_at: str
     completed_at: Optional[str] = None

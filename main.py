@@ -2,6 +2,12 @@
 from dotenv import load_dotenv
 load_dotenv()
 
+import os
+# Allow OAuth over plain HTTP for local development
+os.environ.setdefault("OAUTHLIB_INSECURE_TRANSPORT", "1")
+# Don't raise an error when Google returns extra granted scopes
+os.environ.setdefault("OAUTHLIB_RELAX_TOKEN_SCOPE", "1")
+
 import logging
 
 import uvicorn

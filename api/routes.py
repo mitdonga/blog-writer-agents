@@ -3,8 +3,8 @@ import logging
 from datetime import datetime, timezone
 from pathlib import Path
 
-from fastapi import APIRouter, HTTPException
-from fastapi.responses import PlainTextResponse
+from fastapi import APIRouter, HTTPException, Request
+from fastapi.responses import PlainTextResponse, RedirectResponse
 
 from api.jobs import create_job, job_store, run_graph
 from api.models import (
@@ -15,10 +15,60 @@ from api.models import (
     JobStatusResponse,
 )
 from blog_writter import config
+from blog_writter.google_drive import get_oauth_flow, save_credentials
 from blog_writter.state import BlogState
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
+
+# Holds in-flight OAuth flows keyed by the `state` param so the callback
+# can reuse the same Flow object (which carries the PKCE code_verifier).
+_pending_flows: dict[str, object] = {}
+
+
+# ---------------------------------------------------------------------------
+# GET /google_oauth/authorize
+# Redirect user to Google's OAuth consent screen.
+# ---------------------------------------------------------------------------
+@router.get("/google_oauth/authorize")
+async def google_oauth_authorize() -> RedirectResponse:
+    """Start the Google OAuth flow — redirects to Google's consent screen."""
+    flow = get_oauth_flow()
+    auth_url, state = flow.authorization_url(
+        access_type="offline",
+        prompt="consent",
+    )
+    # Keep the flow alive so the callback can use its code_verifier (PKCE)
+    _pending_flows[state] = flow
+    logger.info("Redirecting to Google OAuth consent screen (state=%s).", state)
+    return RedirectResponse(url=auth_url)
+
+
+# ---------------------------------------------------------------------------
+# GET /google_oauth/callback
+# Google redirects here after the user grants access.
+# ---------------------------------------------------------------------------
+@router.get("/google_oauth/callback")
+async def google_oauth_callback(request: Request, code: str, state: str) -> dict:
+    """Handle Google OAuth callback, exchange code for tokens, and store credentials."""
+    try:
+        flow = _pending_flows.pop(state, None)
+        if flow is None:
+            raise HTTPException(
+                status_code=400,
+                detail="Unknown OAuth state — please visit /google_oauth/authorize to restart.",
+            )
+        # Reuse the original flow object so its PKCE code_verifier is included
+        # in the token request. fetch_token is blocking, run it off the event loop.
+        await asyncio.to_thread(lambda: flow.fetch_token(code=code))
+        save_credentials(flow.credentials)
+        logger.info("Google Drive OAuth complete — credentials stored.")
+        return {"message": "Google Drive authenticated successfully! You can now generate blogs."}
+    except HTTPException:
+        raise
+    except Exception as exc:
+        logger.exception("OAuth callback failed: %s", exc)
+        raise HTTPException(status_code=500, detail=f"{type(exc).__name__}: {exc}")
 
 
 # ---------------------------------------------------------------------------
@@ -42,6 +92,7 @@ async def generate_blog(request: GenerateBlogRequest) -> JobCreatedResponse:
         all_citations=[],
         final_blog="",
         blog_filename="",
+        drive_link="",
         error=None,
     )
 
