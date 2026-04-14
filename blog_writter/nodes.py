@@ -114,6 +114,9 @@ async def write_sections(state: BlogState) -> dict:
         research_entry = state["research_results"].get(title, ResearchResult(content="", citations=[]))
         logger.info("  Writing section: %r", title)
 
+        citations = research_entry["citations"]
+        citations_text = "\n".join(f"- {url}" for url in citations) if citations else "No sources available."
+
         chain = SECTION_WRITE_PROMPT | llm
         result = await chain.ainvoke(
             {
@@ -123,6 +126,7 @@ async def write_sections(state: BlogState) -> dict:
                 "target_audience": state["target_audience"],
                 "tone": state["tone"],
                 "research_content": research_entry["content"] or "No research data available.",
+                "citations": citations_text,
             }
         )
         section_drafts[title] = result.content
@@ -158,13 +162,6 @@ async def assemble_blog(state: BlogState) -> dict:
     )
 
     blog_content = result.content.strip()
-
-    # Append a References / Further Reading section with all source URLs
-    if state["all_citations"]:
-        refs_lines = ["\n\n---\n\n## References & Further Reading\n"]
-        for i, url in enumerate(state["all_citations"], start=1):
-            refs_lines.append(f"{i}. [{url}]({url})")
-        blog_content += "\n".join(refs_lines)
 
     return {"final_blog": blog_content}
 
